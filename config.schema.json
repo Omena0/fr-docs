@@ -8,19 +8,61 @@
     "project_name": { "type": "string" },
     "copyright_holder": { "type": "string" },
     "project_url": { "type": "string", "format": "uri" },
+    "site_url": { "type": "string", "format": "uri" },
     "docs_dir": { "type": "string" },
     "src_dir": { "type": "string" },
     "out_dir": { "type": "string" },
     "site_path_prefix": { "type": "string" },
-    "sidebar": { "type": "array" },
+    "footer_text": { "type": "string" },
+    "header_links": {
+      "type": ["object", "array"],
+      "additionalProperties": { "type": "string" }
+    },
+    "custom_tags": {
+      "type": ["object", "array"],
+      "additionalProperties": true
+    },
+    "sidebar": {
+      "oneOf": [
+        {
+          "type": "array",
+          "description": "Old single-page list format: [[\"header\", [[\"slug\", \"label\"]]]]"
+        },
+        {
+          "type": "object",
+          "description": "New multi-page dict format: {\"page_name\": {\"header\": {\"entry\": \"file_path\"}}}",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      ]
+    },
     "source_files": {
-      "type": "object",
-      "properties": {
-        "search_dirs": { "type": "array", "items": { "type": "string" } },
-        "patterns": { "type": "array", "items": { "type": "string" } },
-        "ignore_dirs": { "type": "array", "items": { "type": "string" } }
-      },
-      "additionalProperties": false
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Old flat source_files format",
+          "properties": {
+            "search_dirs": { "type": "array", "items": { "type": "string" } },
+            "patterns": { "type": "array", "items": { "type": "string" } },
+            "ignore_dirs": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "New per-page source_files format",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "patterns": { "type": "array", "items": { "type": "string" } },
+              "ignore": { "type": "array", "items": { "type": "string" } }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
     },
     "build": {
       "type": "object",

@@ -42,7 +42,81 @@ def site_prefix(config):
 
 
 def sidebar(config):
-    return config.get("sidebar", [])
+    """Return the sidebar config for the default page as a list of
+    (section_name, [(slug, label), ...]) tuples.
+
+    Supports both the new dict format::
+
+        {"page_name": {"header": {"entry": "file_path"}}}
+
+    and the old list format (single page, backward compatible)::
+
+        [["header", [["entry", "file_path"]]]]
+    """
+    raw = config.get("sidebar", [])
+    if isinstance(raw, list):
+        # Old list format — treat as single "default" page
+        return _normalize_list_sidebar(raw)
+    if isinstance(raw, dict):
+        # New dict format — return the "default" page's sidebar
+        default_page = raw.get("default")
+        if default_page is not None:
+            return _normalize_dict_sections(default_page)
+        # Fallback: first page
+        for sections in raw.values():
+            return _normalize_dict_sections(sections)
+    return []
+
+
+def page_sidebars(config):
+    """Return all page sidebars as {page_name: [(section_name, [(slug, label), ...])]}."""
+    raw = config.get("sidebar", [])
+    if isinstance(raw, list):
+        return {"default": _normalize_list_sidebar(raw)}
+    if isinstance(raw, dict):
+        result = {}
+        for page_name, sections in raw.items():
+            result[page_name] = _normalize_dict_sections(sections)
+        return result
+    return {"default": []}
+
+
+def all_pages(config):
+    """Return the list of configured page names."""
+    raw = config.get("sidebar", [])
+    if isinstance(raw, list):
+        return ["default"]
+    if isinstance(raw, dict):
+        return list(raw.keys())
+    return ["default"]
+
+
+def _normalize_list_sidebar(raw):
+    """Convert old list sidebar format to list of (section, [(slug, label)]) tuples."""
+    result = []
+    for item in raw:
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            section_name, pages = item
+            if isinstance(pages, (list, tuple)):
+                page_entries = []
+                for entry in pages:
+                    if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+                        page_entries.append((str(entry[0]), str(entry[1])))
+                    elif isinstance(entry, str):
+                        page_entries.append((entry, entry))
+                result.append((str(section_name), page_entries))
+    return result
+
+
+def _normalize_dict_sections(sections):
+    """Convert new dict sections format {header: {entry: file_path}} to
+    list of (section_name, [(slug, label)]) tuples."""
+    result = []
+    for header_name, entries in sections.items():
+        if isinstance(entries, dict):
+            page_entries = [(str(slug), str(label)) for slug, label in entries.items()]
+            result.append((str(header_name), page_entries))
+    return result
 
 
 def build_settings(config):
@@ -221,3 +295,65 @@ def site_url(config):
 def src_map_path(config) -> str:
     """Return the source markdown path pattern used in git metadata."""
     return f"{src_dir(config)}/{{slug}}.md"
+
+
+def page_source_files(config, page_name="default"):
+    """Return source_files config for a given page.
+
+    Supports both the new per-page format::
+
+        {"page_name": {"patterns": [...], "ignore": [...]}}
+
+    and the old flat format (single page, backward compatible)::
+
+        {"patterns": [...], "ignore_dirs": [...]}
+
+    Returns a dict with ``patterns`` and ``ignore`` keys.
+    """
+    raw = config.get("source_files", {})
+    if not isinstance(raw, dict):
+        return {"patterns": [], "ignore": []}
+
+    # Old flat format: has "patterns" or "search_dirs" at top level
+    if "patterns" in raw or "search_dirs" in raw or "ignore_dirs" in raw:
+        return {
+            "patterns": raw.get("patterns", []),
+            "ignore": raw.get("ignore_dirs", []),
+        }
+
+    # New per-page format
+    page_config = raw.get(page_name)
+    if page_config is None:
+        return {"patterns": [], "ignore": []}
+    if isinstance(page_config, dict):
+        return {
+            "patterns": page_config.get("patterns", []),
+            "ignore": page_config.get("ignore", []),
+        }
+    return {"patterns": [], "ignore": []}
+
+
+def page_source_files_all(config):
+    """Return source_files config for all pages as {page_name: {patterns, ignore}}."""
+    raw = config.get("source_files", {})
+    if not isinstance(raw, dict):
+        return {"default": {"patterns": [], "ignore": []}}
+
+    # Old flat format
+    if "patterns" in raw or "search_dirs" in raw or "ignore_dirs" in raw:
+        return {
+            "default": {
+                "patterns": raw.get("patterns", []),
+                "ignore": raw.get("ignore_dirs", []),
+            }
+        }
+
+    # New per-page format
+    result = {}
+    for page_name, page_config in raw.items():
+        if isinstance(page_config, dict):
+            result[page_name] = {
+                "patterns": page_config.get("patterns", []),
+                "ignore": page_config.get("ignore", []),
+            }
+    return result

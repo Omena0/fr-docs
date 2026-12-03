@@ -1,62 +1,77 @@
 {
-  "$schema": "https://raw.githubusercontent.com/Omena0/fr-docs/main/config.schema.json",
-  "project_name": "Fr-docs",
-  "project_url": "https://github.com/Omena0/fr-docs",
-  "site_url": "https://omena0.dev/fr-docs/",
-  "copyright_holder": "Omena0",
-  "docs_dir": ".",
-  "site_path_prefix": "/fr-docs",
-  "sidebar": [
-    ["Getting started", [
-      ["index", "Home"],
-      ["installation", "Installation"],
-      ["quickstart", "Quickstart"],
-      ["config.json", "Configuration"],
-      ["showcase", "Showcase"]
-    ]]
-  ],
-  "build": {
-    "workers": 1,
-    "minify_html": true,
-    "optimize_html": true,
-    "zstd_level": 22,
-    "search_index_filename": "search_index.zst",
-    "git_meta_filename": "git_meta.zst"
-  },
-  "source_files": {
-    "patterns": [
-      "docs/src/*.md",
-      "docs/*.js",
-      "docs/*.css",
-      "fr_docs/*.py"
-    ],
-    "ignore_dirs": []
-  },
-  "versioning": {
-    "commit_message_pattern": "^\\s*([0-9]+[A-Za-z])\\s*[-:—–]\\s*(.+)",
-    "live_label": "Live"
-  },
-  "features": {
-    "backlinks": false,
-    "related": false,
-    "auto_link": true,
-    "versioning": false,
-    "search": {
-      "enabled": true,
-      "include": {
-        "pages": true,
-        "titles": true,
-        "headings": true,
-        "content": true,
-        "symbols": true,
-        "files": true
-      }
+    "$schema": "https://raw.githubusercontent.com/Omena0/fr-docs/main/config.schema.json",
+    "project_name": "Fr-docs",
+    "project_url": "https://github.com/Omena0/fr-docs",
+    "site_url": "https://omena0.dev/fr-docs/",
+    "copyright_holder": "Omena0",
+    "docs_dir": ".",
+    "site_path_prefix": "/fr-docs",
+    "footer_text": "",
+    "header_links": {
+        "Docs": "index.html"
     },
-    "code_references": true,
-    "link_preview": true,
-    "code_highlighting": true,
-    "blockquotes": true,
-    "ext_tags": true,
-    "inline_copy": true
-  }
+    "custom_tags": {
+        "ext": {
+            "label": "Extensions",
+            "display": "ext",
+            "class": "ext-tag"
+        }
+    },
+    "sidebar": {
+        "default": {
+            "Getting started": {
+                "index": "Home",
+                "installation": "Installation",
+                "quickstart": "Quickstart",
+                "config.json": "Configuration",
+                "showcase": "Showcase"
+            }
+        }
+    },
+    "source_files": {
+        "default": {
+            "patterns": [
+                "docs/src/*.md",
+                "docs/*.js",
+                "docs/*.css",
+                "fr_docs/*.py"
+            ],
+            "ignore": []
+        }
+    },
+    "build": {
+        "workers": 1,
+        "minify_html": true,
+        "optimize_html": true,
+        "zstd_level": 22,
+        "search_index_filename": "search_index.zst",
+        "git_meta_filename": "git_meta.zst"
+    },
+    "versioning": {
+        "commit_message_pattern": "^\\s*([0-9]+[A-Za-z])\\s*[-:—–]\\s*(.+)",
+        "live_label": "Live"
+    },
+    "features": {
+        "backlinks": false,
+        "related": false,
+        "auto_link": true,
+        "versioning": false,
+        "search": {
+            "enabled": true,
+            "include": {
+                "pages": true,
+                "titles": true,
+                "headings": true,
+                "content": true,
+                "symbols": true,
+                "files": true
+            }
+        },
+        "code_references": true,
+        "link_preview": true,
+        "code_highlighting": true,
+        "blockquotes": true,
+        "ext_tags": true,
+        "inline_copy": true
+    }
 }

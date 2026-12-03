@@ -81,27 +81,33 @@ TEMPLATE = """\
 """
 
 
-def build_sidebar_html(current_slug, sidebar_config, tagged_sections=None, config=None):
+SidebarConfig = list[tuple[str, list[tuple[str, str]]]]
+
+
+def _section_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def build_sidebar_html(
+    current_slug: str,
+    sidebar_config: SidebarConfig,
+    tagged_sections: dict[str, str] | None = None,
+    config: dict | None = None,
+) -> str:
     """Generate the sidebar HTML from the config sidebar definition.
+
+    ``sidebar_config`` is a list of ``(section_name, [(slug, label), ...])``
+    tuples (normalized sidebar format). Supports both old list format and
+    new dict format after normalization via ``page_sidebars()``.
 
     ``tagged_sections`` maps a section's display name to its custom-tag
     name (e.g. ``{"[beta] New Features": "beta"}``). The ``[tag]``
-    prefix is stripped from the heading text and a badge is appended.\n
-        :param current_slug: Current page slug
-        :type current_slug: str
-        :param sidebar_config: Sidebar configuration
-        :type sidebar_config: list[tuple]
-        :param tagged_sections: Tagged sections mapping
-        :type tagged_sections: dict[str, str] | None
-        :param config: Configuration dictionary
-        :type config: dict | None
-        :return: Sidebar HTML string
-        :rtype: str
+    prefix is stripped from the heading text and a badge is appended.
     """
     if tagged_sections is None:
         tagged_sections = {}
 
-    parts = []
+    parts: list[str] = []
     if config and feature_enabled(config, "search"):
         parts.extend(
             [
@@ -151,14 +157,19 @@ def build_sidebar_html(current_slug, sidebar_config, tagged_sections=None, confi
 
 
 def build_toc_sidebar(
-    toc_tokens, current_slug, sidebar_config, tagged_sections=None, config=None
-):
-    """Build the sidebar with 'On This Page' TOC at the top, then nav sections.\n
+    toc_tokens: list[dict],
+    current_slug: str,
+    sidebar_config: SidebarConfig,
+    tagged_sections: dict[str, str] | None = None,
+    config: dict | None = None,
+) -> str:
+    """Build the sidebar with 'On This Page' TOC at the top, then nav sections.
+
     :param toc_tokens: Table of contents tokens
     :type toc_tokens: list[dict]
     :param current_slug: Current page slug
     :type current_slug: str
-    :param sidebar_config: Sidebar configuration
+    :param sidebar_config: Sidebar configuration (normalized list of tuples)
     :type sidebar_config: list[tuple]
     :param tagged_sections: Tagged sections mapping
     :type tagged_sections: dict[str, str] | None
@@ -171,7 +182,7 @@ def build_toc_sidebar(
     if not toc_tokens:
         return nav
 
-    toc_parts = [
+    toc_parts: list[str] = [
         '<div class="sidebar-section">',
         '  <div class="sidebar-heading" data-section="on-this-page">On This Page</div>',
         '  <ul class="sidebar-links">',
@@ -192,9 +203,3 @@ def build_toc_sidebar(
 
     search_end = nav.find("</div>") + len("</div>")
     return nav[:search_end] + "\n" + "\n".join(toc_parts) + "\n" + nav[search_end:]
-
-
-def _section_key(name):
-    import re
-
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")

@@ -5,6 +5,7 @@ Converts Markdown source files into a static HTML site using configuration.
 """
 
 import argparse
+import base64
 import concurrent.futures
 import contextlib
 import datetime
@@ -25,9 +26,8 @@ from .config import load_config
 from .config_accessors import (
     feature_enabled,
     out_dir,
+    page_sidebars,
     project_name,
-    search_index_filename,
-    sidebar,
     site_url,
     workers,
     zstd_level,
@@ -37,9 +37,13 @@ from .config_accessors import (
 )
 from .git import build_version_options, collect_git_metadata
 from .html_pipeline import build_page, minify_all_pages, optimize_all_pages
-from .search import build_search_index, search_include_config
+from .search import (
+    build_all_page_search_indexes,
+    search_include_config,
+)
 from .slug import (
     build_slug_page_keys,
+    page_slugs_from_sidebars,
     slug_output_name,
 )
 from .syntax import highlight_source_lines
@@ -346,111 +350,121 @@ def _process_pattern(pattern, search_dir, ignore_dirs, seen_paths, source_files)
             source_files[str(rel_path)] = file_path.read_text(encoding="utf-8")
 
 
-def collect_source_files(config):
-    """Collect source code files for code reference feature using glob patterns."""
+def collect_source_files(config) -> dict:
+    """Collect source code files for code reference feature using glob patterns.
 
-    source_files = {}
+    Supports both the new per-page source_files format::
+
+        {"page_name": {"patterns": [...], "ignore": [...]}}
+
+    and the old flat format (single page, backward compatible)::
+
+        {"patterns": [...], "ignore_dirs": [...]}
+
+    When per-page format is used, patterns from all pages are aggregated.
+    """
+    source_files: dict = {}
     docs_path = Path(config["_docs_dir"])
     src_dir_path = Path(config["_src_dir"])
     source_config = config.get("source_files", {})
 
-    # Resolve search directories
-    search_dirs_raw = source_config.get("search_dirs", ["parent", "src_parent", "docs"])
-    search_dirs = []
-    for sd in search_dirs_raw:
-        if sd == "parent":
-            search_dirs.append(docs_path.parent)
-        elif sd == "src_parent":
-            search_dirs.append(src_dir_path.parent)
-        elif sd == "docs":
-            search_dirs.append(docs_path)
-        elif Path(sd).exists():
-            search_dirs.append(Path(sd))
+    # Normalize to a list of (page_name, {patterns, ignore}) entries.
+    if isinstance(source_config, dict) and (
+        "patterns" in source_config
+        or "search_dirs" in source_config
+        or "ignore_dirs" in source_config
+    ):
+        # Old flat format — single page
+        page_configs: list[tuple[str, dict]] = [
+            ("default", source_config),
+        ]
+    elif isinstance(source_config, dict):
+        # New per-page format
+        page_configs = [
+            (page_name, pc if isinstance(pc, dict) else {})
+            for page_name, pc in source_config.items()
+        ]
+    else:
+        page_configs = [("default", {})]
 
-    # Get glob patterns from config
-    patterns = source_config.get(
-        "patterns",
-        [
-            "**/*.py",
-            "**/*.js",
-            "**/*.ts",
-            "**/*.tsx",
-            "**/*.jsx",
-            "**/*.java",
-            "**/*.cpp",
-            "**/*.c",
-            "**/*.h",
-            "**/*.hpp",
-            "**/*.rs",
-            "**/*.go",
-            "**/*.rb",
-            "**/*.php",
-            "**/*.cs",
-            "**/*.kt",
-            "**/*.swift",
-            "**/*.scala",
-            "**/*.clj",
-            "**/*.hs",
-            "**/*.ml",
-            "**/*.fs",
-            "**/*.vim",
-            "**/*.sh",
-            "**/*.bash",
-            "**/*.zsh",
-            "**/*.fish",
-            "**/*.ps1",
-            "**/*.bat",
-            "**/*.cmd",
-            "**/*.sql",
-            "**/*.html",
-            "**/*.htm",
-            "**/*.xml",
-            "**/*.json",
-            "**/*.yaml",
-            "**/*.yml",
-            "**/*.toml",
-            "**/*.ini",
-            "**/*.cfg",
-            "**/*.conf",
-            "**/*.md",
-            "**/*.txt",
-            "**/*.rst",
-            "**/*.css",
-            "**/*.scss",
-            "**/*.sass",
-            "**/*.less",
-            "**/*.styl",
-            "**/*.vue",
-            "**/*.svelte",
-            "**/*.astro",
-            "**/*.mdx",
-        ],
-    )
+    seen_paths: set[str] = set()
+    for _page_name, page_cfg in page_configs:
+        patterns = page_cfg.get("patterns", [])
+        ignore_dirs = set(page_cfg.get("ignore", []))
 
-    # Get ignore dirs from config
-    ignore_dirs = set(
-        source_config.get(
-            "ignore_dirs",
-            [
-                "__pycache__",
-                "node_modules",
-                "venv",
-                "env",
-                ".git",
-                "dist",
-                "build",
-                "target",
-                "out",
-                "site",
-            ],
-        )
-    )
+        # Resolve search directories
+        search_dirs_raw = page_cfg.get("search_dirs", ["parent", "src_parent", "docs"])
+        search_dirs = []
+        for sd in search_dirs_raw:
+            if sd == "parent":
+                search_dirs.append(docs_path.parent)
+            elif sd == "src_parent":
+                search_dirs.append(src_dir_path.parent)
+            elif sd == "docs":
+                search_dirs.append(docs_path)
+            elif Path(sd).exists():
+                search_dirs.append(Path(sd))
 
-    seen_paths = set()
-    for search_dir in search_dirs:
-        if not search_dir.exists():
-            continue
-        with contextlib.suppress(OSError):
+        if not patterns:
+            patterns = [
+                "**/*.py",
+                "**/*.js",
+                "**/*.ts",
+                "**/*.tsx",
+                "**/*.jsx",
+                "**/*.java",
+                "**/*.cpp",
+                "**/*.c",
+                "**/*.h",
+                "**/*.hpp",
+                "**/*.rs",
+                "**/*.go",
+                "**/*.rb",
+                "**/*.php",
+                "**/*.cs",
+                "**/*.kt",
+                "**/*.swift",
+                "**/*.scala",
+                "**/*.clj",
+                "**/*.hs",
+                "**/*.ml",
+                "**/*.fs",
+                "**/*.vim",
+                "**/*.sh",
+                "**/*.bash",
+                "**/*.zsh",
+                "**/*.fish",
+                "**/*.ps1",
+                "**/*.bat",
+                "**/*.cmd",
+                "**/*.sql",
+                "**/*.html",
+                "**/*.htm",
+                "**/*.xml",
+                "**/*.json",
+                "**/*.yaml",
+                "**/*.yml",
+                "**/*.toml",
+                "**/*.ini",
+                "**/*.cfg",
+                "**/*.conf",
+                "**/*.md",
+                "**/*.txt",
+                "**/*.rst",
+                "**/*.css",
+                "**/*.scss",
+                "**/*.sass",
+                "**/*.less",
+                "**/*.styl",
+                "**/*.vue",
+                "**/*.svelte",
+                "**/*.astro",
+                "**/*.mdx",
+            ]
+
+        for search_dir in search_dirs:
+            if not search_dir.exists():
+                continue
             for pattern in patterns:
                 _process_pattern(
                     pattern, search_dir, ignore_dirs, seen_paths, source_files
@@ -650,9 +664,12 @@ def main(argv=None) -> None:
                 shutil.copy2(f, out_fonts / f.name)
         print(f"   Copied {len(list(out_fonts.iterdir()))} font files")
 
-    slugs = get_all_slugs(config)
+    page_slugs = get_all_slugs(config)
 
-    # Also check for any .md files not in the sidebar
+    # Also check for any .md files not in any sidebar (add to "default" page)
+    all_slugs_set: set[str] = set()
+    for slugs in page_slugs.values():
+        all_slugs_set.update(slugs)
     src_dir = Path(config["_src_dir"])
     if src_dir.is_dir():
         for dirpath, _dirnames, filenames in os.walk(src_dir):
@@ -660,42 +677,42 @@ def main(argv=None) -> None:
                 if fname.endswith(".md"):
                     rel = os.path.relpath(Path(dirpath, fname), src_dir)
                     s = rel[:-3]
-                    if s not in slugs:
-                        slugs.append(s)
+                    if s not in all_slugs_set:
+                        page_slugs.setdefault("default", []).append(s)
+                        all_slugs_set.add(s)
 
-    config["_slug_page_keys"] = build_slug_page_keys(slugs)
+    # Build combined slug list and slug_page_keys for all pages
+    all_slugs: list[str] = []
+    for slugs in page_slugs.values():
+        all_slugs.extend(slugs)
+    config["_slug_page_keys"] = build_slug_page_keys(all_slugs)
 
-    # Build search index
-    search_index = []
+    # Build per-page search indexes (each page searches only its own content)
+    page_search_indexes: dict[str, list[dict]] = {}
     if feature_enabled(config, "search"):
-        search_index = build_search_index(slugs, config)
-    config["_search_index"] = search_index
+        page_search_indexes = build_all_page_search_indexes(page_slugs, config)
 
-    # Compress search index
-    search_raw = json.dumps(search_index, separators=(",", ":")).encode("utf-8")
-    compressed = zstandard.ZstdCompressor(
-        level=_best_zstd_level(search_raw, zstd_level(config)), threads=16
-    ).compress(search_raw)
-    search_index_path = Path(config["_out_dir"], search_index_filename(config))
-    search_index_path.parent.mkdir(parents=True, exist_ok=True)
-    search_index_path.write_bytes(compressed)
+    # Combined global search index (all pages) for backlinks/related computation
+    config["_search_index"] = []
+    for pindex in page_search_indexes.values():
+        config["_search_index"].extend(pindex)
 
-    if args.production:
-        config["_search_index_inline"] = ""
-    else:
-        import base64
-
-        config["_search_index_inline"] = (
-            '<script id="zstd-data" type="text/plain">'
-            f"  {base64.b64encode(compressed).decode('ascii')}"
-            "</script>"
+    # Write per-page search index zst files
+    for page_name, pindex in page_search_indexes.items():
+        pindex_raw = json.dumps(pindex, separators=(",", ":")).encode("utf-8")
+        pindex_compressed = zstandard.ZstdCompressor(
+            level=_best_zstd_level(pindex_raw, zstd_level(config)), threads=16
+        ).compress(pindex_raw)
+        page_index_path = Path(
+            config["_out_dir"], f"search_index_{page_name}.zst"
         )
-
-    print(
-        f"   Search index: {len(search_raw):,} bytes → {len(compressed):,} zstd ({100 * len(compressed) / len(search_raw):.1f}%)"
-    )
+        page_index_path.parent.mkdir(parents=True, exist_ok=True)
+        page_index_path.write_bytes(pindex_compressed)
+        print(f"   Search index ({page_name}): written → search_index_{page_name}.zst")
 
     # Save source files for code references
+    source_files = collect_source_files(config)
+    config["_source_files"] = source_files
     if (
         feature_enabled(config, "code_references")
         or (search_includes["files"] or search_includes["symbols"])
@@ -786,14 +803,30 @@ def main(argv=None) -> None:
     # Build version options
     build_version_options(git_meta, config)
 
+    # Build per-page inline search index data (base64) for embedding in each page's HTML
+    page_search_index_inline: dict[str, str] = {}
+    if feature_enabled(config, "search"):
+        for page_name, pindex in page_search_indexes.items():
+            pindex_raw = json.dumps(pindex, separators=(",", ":")).encode("utf-8")
+            pindex_compressed = zstandard.ZstdCompressor(
+                level=_best_zstd_level(pindex_raw, zstd_level(config)), threads=16
+            ).compress(pindex_raw)
+            page_search_index_inline[page_name] = (
+                '<script id="zstd-data" type="text/plain">'
+                f"  {base64.b64encode(pindex_compressed).decode('ascii')}"
+                "</script>"
+            )
+
     built = 0
 
-    # Build pages
-    slugs_to_build = []
-    for slug in slugs:
-        src = Path(config["_src_dir"], f"{slug}.md")
-        if src.exists():
-            slugs_to_build.append(slug)
+    # Build pages with page-specific sidebar and per-page search index
+    sidebars = page_sidebars(config)
+    slugs_to_build: list[tuple[str, str]] = []  # (slug, page_name)
+    for page_name, slugs in page_slugs.items():
+        for slug in slugs:
+            src = Path(config["_src_dir"], f"{slug}.md")
+            if src.exists():
+                slugs_to_build.append((slug, page_name))
 
     if slugs_to_build:
         with concurrent.futures.ThreadPoolExecutor(
@@ -801,12 +834,17 @@ def main(argv=None) -> None:
         ) as executor:
             future_to_slug = {
                 executor.submit(
-                    build_page, slug, config, config["_slug_page_keys"]
-                ): slug
-                for slug in slugs_to_build
+                    build_page,
+                    slug,
+                    config,
+                    page_name=page_name,
+                    page_sidebar=sidebars.get(page_name),
+                    search_index_inline=page_search_index_inline.get(page_name),
+                ): (slug, page_name)
+                for slug, page_name in slugs_to_build
             }
             for fut in concurrent.futures.as_completed(future_to_slug):
-                slug = future_to_slug[fut]
+                slug, page_name = future_to_slug[fut]
                 try:
                     fut.result()
                     print(f"  ✓ {slug_output_name(slug, config)}")
@@ -874,17 +912,19 @@ def main(argv=None) -> None:
 
     # Generate sitemap.xml and robots.txt for production builds
     if config.get("production", False):
-        _write_sitemap(slugs, config)
+        _write_sitemap(all_slugs, config)
         _write_robots(config)
 
     print(f"\n✅ Built {built} pages")
 
 
-def get_all_slugs(config):
-    """Get all markdown file slugs from the sidebar definition."""
-    slugs = []
-    for _, pages in sidebar(config):
-        slugs.extend(slug for slug, _ in pages)
+def get_all_slugs(config: dict) -> dict[str, list[str]]:
+    """Get all markdown file slugs per page from the sidebar definition.
 
-    return slugs
+    Supports both new dict format and old list format (single page).
+
+    :return: {page_name: [slugs]}
+    :rtype: dict[str, list[str]]
+    """
+    return page_slugs_from_sidebars(page_sidebars(config))
 

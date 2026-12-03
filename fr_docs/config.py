@@ -12,16 +12,26 @@ DEFAULT_CONFIG = {
     "copyright_holder": "CHANGE_ME",
     "project_url": "",
     "site_url": "",
-    "site_path_prefix": "/",
+    "docs_dir": ".",
     "src_dir": "src",
     "out_dir": "site",
-    "docs_dir": ".",
-    "source_files": {
-        "search_dirs": ["parent", "src_parent", "docs"],
-        "patterns": ["docs/src/*.md", "docs/*.js", "docs/*.css"],
-        "ignore_dirs": [],
+    "site_path_prefix": "/",
+    "footer_text": "",
+    "header_links": {"Docs": "index.html"},
+    "custom_tags": {"ext": {"label": "Extensions", "display": "ext", "class": "ext-tag"}},
+    "sidebar": {
+        "default": {
+            "Getting started": {
+                "index": "Home",
+            },
+        },
     },
-    "sidebar": [],
+    "source_files": {
+        "default": {
+            "patterns": ["docs/src/*.md", "docs/*.js", "docs/*.css"],
+            "ignore": [],
+        },
+    },
     "build": {
         "workers": 18,
         "minify_html": True,
@@ -36,11 +46,21 @@ DEFAULT_CONFIG = {
         "live_label": "Live",
     },
     "features": {
-        "backlinks": True,
-        "related": True,
+        "backlinks": False,
+        "related": False,
         "auto_link": True,
-        "versioning": True,
-        "search": True,
+        "versioning": False,
+        "search": {
+            "enabled": True,
+            "include": {
+                "pages": True,
+                "titles": True,
+                "headings": True,
+                "content": True,
+                "symbols": True,
+                "files": True,
+            },
+        },
         "code_references": True,
         "link_preview": True,
         "code_highlighting": True,

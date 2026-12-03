@@ -514,14 +514,83 @@ def search_include_config(config):
     return defaults
 
 
+def build_search_index_for_page(slugs, config, page_name="default"):
+    """Build the search index from markdown sources for a specific page.
+
+    Only includes entries for the given slugs. Does not modify config
+    globals (search_map, symbol_index) — those are built globally.
+
+    :param slugs: List of page slugs for this page
+    :type slugs: list[str]
+    :param config: Configuration dictionary
+    :type config: dict
+    :param page_name: Name of the page
+    :type page_name: str
+    :return: Search index list for this page
+    :rtype: list[dict]
+    """
+    search_index = []
+
+    for slug in slugs:
+        src = Path(config["_src_dir"], f"{slug}.md")
+
+        if src.exists():
+            raw = src.read_text(encoding="utf-8")
+
+            meta, body_md = parse_frontmatter(raw)
+
+            title = meta.get("title", slug.capitalize())
+            sections = _parse_search_sections(body_md)
+
+            page_key = normalize_slug(slug)
+            url = output_href(slug_output_name(slug, config), config)
+            search_index.append(
+                {
+                    "slug": page_key,
+                    "source_slug": normalize_slug(slug),
+                    "title": title,
+                    "url": url,
+                    "sections": sections,
+                    "page": page_name,
+                }
+            )
+
+    # Compute backlinks and related if enabled
+    if feature_enabled(config, "backlinks") or feature_enabled(config, "related"):
+        _compute_backlinks_and_related(search_index, config)
+    else:
+        for item in search_index:
+            item["backlinks"] = []
+            item["related"] = []
+
+    return search_index
+
+
+def build_all_page_search_indexes(page_slugs, config):
+    """Build search indexes for all pages.
+
+    :param page_slugs: {page_name: [slugs]} mapping
+    :type page_slugs: dict[str, list[str]]
+    :param config: Configuration dictionary
+    :type config: dict
+    :return: {page_name: search_index} mapping
+    :rtype: dict[str, list[dict]]
+    """
+    result = {}
+    for page_name, slugs in page_slugs.items():
+        result[page_name] = build_search_index_for_page(slugs, config, page_name)
+    return result
+
+
 def build_search_index(slugs, config):
-    """Build the search index from markdown sources.\n
-        :param slugs: List of page slugs
-        :type slugs: list[str]
-        :param config: Configuration dictionary
-        :type config: dict
-        :return: Search index list
-        :rtype: list[dict]
+    """Build the search index from markdown sources.
+
+    :param slugs: List of page slugs
+    :type slugs: list[str]
+    :param config: Configuration dictionary
+    :type config: dict
+    :return: Search index list
+    :rtype: list[dict]
     """
     search_index = []
 

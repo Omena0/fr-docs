@@ -11,20 +11,17 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from .config_accessors import (
-    copyright_holder,
     custom_tags,
     feature_enabled,
-    features_state,
-    footer_text,
-    header_links,
-    project_name,
-    sidebar,
 )
 from .config_accessors import (
     minify_html as cfg_minify_html,
 )
 from .config_accessors import (
     optimize_html as cfg_optimize_html,
+)
+from .config_accessors import (
+    sidebar as sidebar_accessor,
 )
 from .frontmatter import parse_frontmatter
 from .markdown import (
@@ -47,17 +44,20 @@ from .syntax import (
 from .template import TEMPLATE, build_toc_sidebar
 from .utils import normalized_site_prefix, output_asset_href, output_href
 
+SidebarConfig = list[tuple[str, list[tuple[str, str]]]]
 
-def _determine_tagged_sections(config):
+
+def _determine_tagged_sections(
+    sidebar_config: SidebarConfig,
+    tags: dict[str, dict],
+) -> dict[str, str]:
     """Determine which sidebar sections should carry a custom tag.
 
     A section name containing ``[tag]`` (e.g. ``"[beta] New Features"``)
     is tagged with that tag. Returns a dict mapping section display name
-    to its tag name. Sections without a tag are absent from the dict.
+    to its tag name.
     """
-    sidebar_config = sidebar(config)
-    tags = custom_tags(config)
-    tagged = {}
+    tagged: dict[str, str] = {}
     for section_name, _ in sidebar_config:
         for tag in tags:
             if f"[{tag}]" in section_name:
@@ -66,20 +66,24 @@ def _determine_tagged_sections(config):
     return tagged
 
 
-def _get_logo_text(config):
+def _get_logo_text(config: dict) -> str:
+    from .config_accessors import project_name
+
     name = project_name(config)
     return name[0] if name else "Py"
 
 
-def _get_copyright_year():
+def _get_copyright_year() -> int:
     return datetime.datetime.now(datetime.UTC).year
 
 
-def _get_copyright_holder(config):
+def _get_copyright_holder(config: dict) -> str:
+    from .config_accessors import copyright_holder
+
     return copyright_holder(config)
 
 
-def _get_version_selector_html(config):
+def _get_version_selector_html(config: dict) -> str:
     if not feature_enabled(config, "versioning"):
         return ""
     return (
@@ -91,7 +95,7 @@ def _get_version_selector_html(config):
     )
 
 
-def _get_header_search_html(config):
+def _get_header_search_html(config: dict) -> str:
     if not feature_enabled(config, "search"):
         return ""
     return (
@@ -103,7 +107,9 @@ def _get_header_search_html(config):
     )
 
 
-def _get_header_nav_links(config):
+def _get_header_nav_links(config: dict) -> str:
+    from .config_accessors import header_links
+
     links = header_links(config)
     parts = []
     for item in links:
@@ -113,22 +119,33 @@ def _get_header_nav_links(config):
     return "\n      ".join(parts)
 
 
-def _get_footer_html(config):
+def _get_footer_html(config: dict) -> str:
+    from .config_accessors import footer_text
+
     text = footer_text(config)
     if text:
         return text
+    from .config_accessors import copyright_holder, project_name
+
     return (
-        f"&copy; {_get_copyright_year()} {_get_copyright_holder(config)}"
+        f"&copy; {_get_copyright_year()} {copyright_holder(config)}"
         f" &middot; {project_name(config)} Documentation"
     )
 
 
-def _get_search_preloads_html():
+def _get_search_preloads_html() -> str:
     return ""
 
 
-def _render_template_placeholders(config):
+def _render_template_placeholders(config: dict) -> dict:
     """Extract common template placeholders from config."""
+    from .config_accessors import (
+        copyright_holder,
+        custom_tags,
+        features_state,
+        project_name,
+    )
+
     return {
         "site_prefix": output_asset_href("", config),
         "page_title": "",
@@ -147,13 +164,13 @@ def _render_template_placeholders(config):
         "search_preloads": _get_search_preloads_html(),
         "features_config_json": json.dumps(features_state(config)),
         "custom_tags_json": json.dumps(custom_tags(config)),
-        "copyright_year": _get_copyright_year(),
-        "copyright_holder": _get_copyright_holder(config),
+        "copyright_year": str(_get_copyright_year()),
+        "copyright_holder": copyright_holder(config),
         "footer_html": _get_footer_html(config),
     }
 
 
-def should_absolutize_url(raw_url) -> bool:
+def should_absolutize_url(raw_url: str) -> bool:
     if not raw_url:
         return False
     value = raw_url.strip()
@@ -166,13 +183,13 @@ def should_absolutize_url(raw_url) -> bool:
     return not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", value)
 
 
-def absolutize_links(html_text, page_url, config):
+def absolutize_links(html_text: str, page_url: str, config: dict) -> str:
     if not html_text or not page_url:
         return html_text
 
     prefix = normalized_site_prefix(config).rstrip("/") or "/"
 
-    def _repl(m):
+    def _repl(m: re.Match) -> str:
         attr = m.group("attr")
         quote = m.group("quote")
         raw_url = m.group("url")
@@ -197,7 +214,7 @@ def absolutize_links(html_text, page_url, config):
     return URL_ATTR_RE.sub(_repl, html_text)
 
 
-def optimize_html(html_input):
+def optimize_html(html_input: str) -> str:
     """Legacy single-file optimizer — kept for backwards compat.
 
     critical only resolves <link rel=stylesheet> URLs when run on a
@@ -207,7 +224,7 @@ def optimize_html(html_input):
     return html_input
 
 
-def minify_html(html_input, config):
+def minify_html(html_input: str, config: dict) -> str:
     if not config.get("production", False):
         return html_input
     if not cfg_minify_html(config):
@@ -246,17 +263,41 @@ def minify_html(html_input, config):
     return minified_html
 
 
-def _extract_page_metadata(slug, body_md):
+def _extract_page_metadata(body_md: str) -> tuple[str, str, str, str, str]:
     """Extract page metadata from frontmatter."""
     meta, body_md = parse_frontmatter(body_md)
-    title = meta.get("title", slug.capitalize())
+    title = meta.get("title", "")
     subtitle = meta.get("subtitle", "")
     page_title = meta.get("page_title", title).replace("[ext]", "").strip()
     og_title = meta.get("og_title", title).replace("[ext]", "").strip()
     return body_md, title, subtitle, page_title, og_title
 
 
-def _render_backlinks_and_related(body_md, body_html, slug, config, search_index):
+def page_for_slug(slug: str, sidebars: dict[str, SidebarConfig]) -> str | None:
+    """Find which page a given slug belongs to.
+
+    :param slug: The slug to look up
+    :type slug: str
+    :param sidebars: {page_name: sidebar_config}
+    :type sidebars: dict[str, list[tuple]]
+    :return: Page name or None
+    :rtype: str | None
+    """
+    for page_name, sections in sidebars.items():
+        for _section_name, pages in sections:
+            for s, _label in pages:
+                if s == slug:
+                    return page_name
+    return None
+
+
+def _render_backlinks_and_related(
+    body_md: str,
+    body_html: str,
+    slug: str,
+    config: dict,
+    search_index: list[dict],
+) -> tuple[str, str, str]:
     """Render backlinks and related sections if applicable."""
     backlinks_html = ""
     related_html = ""
@@ -300,7 +341,7 @@ def _render_backlinks_and_related(body_md, body_html, slug, config, search_index
     return body_html, backlinks_html, related_html
 
 
-def _apply_feature_transformations(body_html, config):
+def _apply_feature_transformations(body_html: str, config: dict) -> str:
     """Apply feature-based HTML transformations."""
     if feature_enabled(config, "code_highlighting"):
         body_html = highlight_code_blocks(body_html)
@@ -311,17 +352,36 @@ def _apply_feature_transformations(body_html, config):
     return body_html
 
 
-def build_page(slug, config, slug_page_keys) -> None:
-    """Build a single page from its markdown source."""
+def build_page(
+    slug: str,
+    config: dict,
+    *,
+    page_name: str = "default",
+    page_sidebar: SidebarConfig | None = None,
+    search_index_inline: str | None = None,
+) -> None:
+    """Build a single page from its markdown source.
+
+    :param slug: Page slug
+    :type slug: str
+    :param config: Configuration dictionary
+    :type config: dict
+    :param page_name: Name of the page this slug belongs to
+    :type page_name: str
+    :param page_sidebar: Sidebar config for this page
+    :type page_sidebar: list[tuple] | None
+    :param search_index_inline: Base64-encoded zstd search index for this page
+    :type search_index_inline: str | None
+    """
+    from .config_accessors import project_name
+
     src_path = Path(config["_src_dir"], f"{slug}.md")
     if not src_path.exists():
         print(f"  ⚠ Skipping {slug}.md (not found)")
         return
 
     raw = src_path.read_text(encoding="utf-8")
-    body_md, title, subtitle, page_title, og_title = _extract_page_metadata(
-        slug, raw
-    )
+    body_md, title, subtitle, page_title, og_title = _extract_page_metadata(raw)
 
     if config.get("search_map") and feature_enabled(config, "auto_link"):
         body_md = auto_link_markdown(body_md, config["search_map"])
@@ -330,10 +390,12 @@ def build_page(slug, config, slug_page_keys) -> None:
     body_md, footnotes = process_footnotes(body_md)
 
     body_html, toc_tokens = convert_markdown(body_md)
-    body_html = rewrite_md_links(body_html, slug, slug_page_keys)
+    body_html = rewrite_md_links(body_html, slug, config.get("_slug_page_keys", {}))
 
     if feature_enabled(config, "auto_link"):
-        body_html = auto_link_filenames(body_html, config.get("_slug_page_keys", {}), slug)
+        body_html = auto_link_filenames(
+            body_html, config.get("_slug_page_keys", {}), slug
+        )
 
     code_refs = []
     if feature_enabled(config, "code_references"):
@@ -352,14 +414,21 @@ def build_page(slug, config, slug_page_keys) -> None:
         body_html += footnotes_html
 
     subtitle_html = f'<p class="subtitle">{subtitle}</p>' if subtitle else ""
-    tagged_sections = _determine_tagged_sections(config)
+    tagged_sections = _determine_tagged_sections(
+        page_sidebar if page_sidebar is not None else sidebar_accessor(config),
+        custom_tags(config),
+    )
     sidebar_html = build_toc_sidebar(
-        toc_tokens, slug, sidebar(config), tagged_sections, config
+        toc_tokens, slug, page_sidebar if page_sidebar is not None else sidebar_accessor(config), tagged_sections, config
     )
 
     og_description = subtitle or f"{title} — {project_name(config)} documentation"
 
     placeholders = _render_template_placeholders(config)
+    # Use per-page search index inline if provided, otherwise fall back to config
+    placeholders["search_index_inline"] = (
+        search_index_inline if search_index_inline is not None else config.get("_search_index_inline", "")
+    )
     placeholders.update(
         {
             "page_title": page_title,
@@ -388,7 +457,7 @@ def build_page(slug, config, slug_page_keys) -> None:
     out_path.write_text(out_html, encoding="utf-8")
 
 
-def _strip_site_prefix(out_dir, stripped_prefix, backed_up):
+def _strip_site_prefix(out_dir: Path, stripped_prefix: str | None, backed_up: list[Path]) -> None:
     """Strip site prefix from HTML files and back them up."""
     if not stripped_prefix:
         return
@@ -410,7 +479,7 @@ def _strip_site_prefix(out_dir, stripped_prefix, backed_up):
         html_file.write_text(rewritten, encoding="utf-8")
 
 
-def _run_critical_on_file(html_file, out_dir):
+def _run_critical_on_file(html_file: Path, out_dir: Path) -> None:
     """Run critical on a single HTML file."""
     cmd = [
         "npx",
@@ -442,7 +511,7 @@ def _run_critical_on_file(html_file, out_dir):
     html_file.write_text(optimized, encoding="utf-8")
 
 
-def _restore_backups(out_dir, backed_up):
+def _restore_backups(out_dir: Path, backed_up: list[Path]) -> None:
     """Restore original HTML for pages critical didn't inline, and clean up backups."""
     for backup in backed_up:
         # Backup is stored alongside the original: <dir>/.critical_orig_<stem>.html
@@ -458,7 +527,7 @@ def _restore_backups(out_dir, backed_up):
             backup.unlink()
 
 
-def optimize_all_pages(config) -> None:
+def optimize_all_pages(config: dict) -> None:
     """Inline critical-path CSS into every production HTML page.
 
     critical only resolves <link rel=stylesheet> URLs when run on a
@@ -496,7 +565,7 @@ def optimize_all_pages(config) -> None:
         _restore_backups(out_dir, backed_up)
 
 
-def minify_all_pages(config) -> None:
+def minify_all_pages(config: dict) -> None:
     """Minify every production HTML page after critical has inlined CSS."""
     if not config.get("production", False):
         return
@@ -518,7 +587,7 @@ def minify_all_pages(config) -> None:
             logger.warning(f"Failed to minify {html_file.name}: {e}")
 
 
-def add_internal_prefetch_links(html_text, config):
+def add_internal_prefetch_links(html_text: str, config: dict) -> str:
     """Add rel="prefetch" to every internal page link in production HTML.
 
     Prefetching the whole site up front is cheap here (a handful of small
@@ -543,7 +612,7 @@ def add_internal_prefetch_links(html_text, config):
         r'<a\s+(?P<attrs>(?:[^>"\']|"[^"]*"|\'[^\']*\')*)>',
     )
 
-    def _repl(m):
+    def _repl(m: re.Match) -> str:
         attrs = m.group("attrs")
         # Skip links that already declare a rel attribute
         if re.search(r"\brel\s*=", attrs, re.IGNORECASE):
@@ -569,7 +638,7 @@ def add_internal_prefetch_links(html_text, config):
 logger = logging.getLogger(__name__)
 
 
-def _render_backlinks(backlinks, search_index, current_slug=""):
+def _render_backlinks(backlinks: list[str], search_index: list[dict], current_slug: str = "") -> str:
     """Render backlinks HTML."""
     if not backlinks:
         return ""
@@ -594,7 +663,7 @@ def _render_backlinks(backlinks, search_index, current_slug=""):
     )
 
 
-def _render_related(related, search_index, current_slug=""):
+def _render_related(related: list[str], search_index: list[dict], current_slug: str = "") -> str:
     """Render related pages HTML."""
     if not related:
         return ""
