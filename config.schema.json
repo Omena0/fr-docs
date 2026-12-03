@@ -33,7 +33,10 @@
           "description": "New multi-page dict format: {\"page_name\": {\"header\": {\"entry\": \"file_path\"}}}",
           "additionalProperties": {
             "type": "object",
-            "additionalProperties": { "type": "string" }
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            }
           }
         }
       ]
