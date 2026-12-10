@@ -26,7 +26,7 @@ from .config_accessors import (
 from .frontmatter import parse_frontmatter
 from .markdown import (
     auto_link_filenames,
-    auto_link_markdown,
+    process_inline_copy_commands,
     build_footnotes_html,
     convert_markdown,
     process_code_references_html,
@@ -383,8 +383,8 @@ def build_page(
     raw = src_path.read_text(encoding="utf-8")
     body_md, title, subtitle, page_title, og_title = _extract_page_metadata(raw)
 
-    if config.get("search_map") and feature_enabled(config, "auto_link"):
-        body_md = auto_link_markdown(body_md, config["search_map"])
+    if feature_enabled(config, "inline_copy"):
+        body_md = process_inline_copy_commands(body_md)
 
     # Process footnote definitions and references before markdown conversion
     body_md, footnotes = process_footnotes(body_md)
