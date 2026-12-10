@@ -1,8 +1,8 @@
 # Quickstart
 
-Quick example project setup.
+This walkthrough creates a documentation site with separate server and client documentation groups. Each group has its own sidebar and page-search index.
 
-## Step 1: Create a Project
+## Step 1: Create a project
 
 ```bash
 mkdir my-project
@@ -10,126 +10,136 @@ cd my-project
 
 uv venv
 uv pip install fr-docs
-mkdir docs
+mkdir -p docs/src
 ```
 
-## Step 2: Create config.json
+You can also run `fr-docs init` to scaffold a `docs/` directory and starter files.
 
-Create a `config.json` file in `docs/`:
+## Step 2: Create `docs/config.json`
+
+The example below uses the multi-page sidebar format. The top-level `server` and `client` keys are group names. Each group contains section names, and each section maps Markdown slugs to their display labels.
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/Omena0/fr-docs/main/config.schema.json",
   "project_name": "My Project",
   "project_url": "https://github.com/your-org/my-project",
-  "docs_dir": ".",
   "site_path_prefix": "/my-project/",
-  "sidebar": [
-    ["Getting Started", [
-      ["getting_started/index", "Home"],
-      ["getting_started/quickstart", "Quickstart"]
-    ]],
-    ["Usage", [
-      ["usage/build", "Build"]
-    ]]
-  ],
+  "header_links": {
+    "Server API": "server.html",
+    "Client API": "client.html"
+  },
+  "sidebar": {
+    "server": {
+      "Getting started": {
+        "server": "Overview"
+      },
+      "API reference": {
+        "server-auth": "Authentication"
+      }
+    },
+    "client": {
+      "Getting started": {
+        "client": "Overview"
+      },
+      "API reference": {
+        "client-init": "Initialize"
+      }
+    }
+  },
+  "source_files": {
+    "server": {
+      "patterns": ["server/**/*.py"],
+      "ignore": ["tests", "__pycache__"]
+    },
+    "client": {
+      "patterns": ["client/**/*.ts"],
+      "ignore": ["node_modules", "dist"]
+    }
+  },
   "build": {
     "workers": 6,
     "minify_html": true,
     "optimize_html": true,
     "zstd_level": 22,
-    "search_index_filename": "search_index.zst",
-    "git_meta_filename": "git_meta.json"
-  },
-  "versioning": {
-    "commit_message_pattern": "^\\s*([0-9]+[A-Za-z])\\s*[-:—–]\\s*(.+)",
-    "live_label": "Live"
+    "auto_update": true
   }
 }
 ```
 
-### Configuring for different environments
+The `header_links` entries provide direct links to each group's landing page. In this example, the corresponding output files are `server.html` and `client.html`.
 
-You can use different config files for different environments:
+`source_files` patterns from all groups are combined into the shared source-code index used by code references and file/symbol search. The `ignore` entries are directory names, not glob patterns.
 
-```json
-// config.staging.json
-{
-  "project_name": "My Project (Staging)",
-  "project_url": "https://github.com/your-org/my-project",
-  "site_path_prefix": "/my-project/",
-  "build": {
-    "minify_html": false,
-    "optimize_html": false
-  }
-}
+## Step 3: Add Markdown files
+
+Each sidebar slug corresponds to a Markdown file under `docs/src/`. For example, the `server-auth` slug uses `docs/src/server-auth.md`.
+
+```text
+docs/
+├── config.json
+└── src/
+    ├── server.md
+    ├── server-auth.md
+    ├── client.md
+    └── client-init.md
 ```
 
-```json
-// config.production.json
-{
-  "project_name": "My Project",
-  "project_url": "https://github.com/your-org/my-project",
-  "site_path_prefix": "/my-project/",
-  "build": {
-    "workers": 8,
-    "minify_html": true,
-    "optimize_html": true,
-    "zstd_level": 22
-  }
-}
+Start each file with a heading. For example, `docs/src/server.md` could contain:
+
+```markdown
+# Server API
+
+Documentation for the server-side API.
 ```
 
-Build with specific config:
+## Step 4: Build the site
+
+From the project root:
 
 ```bash
-# Production build
-fr-docs build --production --config config.production.json
-
-# Staging build
-fr-docs build --config config.staging.json
+fr-docs build
 ```
 
-## Step 3: Add Markdown Files
+When no `--config` option is supplied, fr-docs looks for `config.json` in the current directory and then `docs/config.json`. You can also select a file explicitly:
 
-Create markdown files in the `docs/src/` directory:
-
-```tree
-docs/src/
-├── getting_started/
-│   ├── index.md
-│   └── quickstart.md
-└── usage/
-    └── build.md
+```bash
+fr-docs build --config docs/config.json
 ```
 
-## Step 4: Build & deploy
+For deployed URLs and production asset optimization, use:
 
-Use the action on this repo.
-
-Create c`.github/workflows/pages.yml`:
-
-```yml
-name: Docs
-
-on:
-  push:
-    branches: ["main"]
-  workflow_dispatch:
-
-permissions:
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Build and Deploy fr-docs Site
-        uses: Omena0/fr-docs@1A
+```bash
+fr-docs build --production
 ```
+
+The generated site is written to `docs/site/` by default.
+
+## Step 5: Preview locally
+
+```bash
+cd docs/site
+python -m http.server 8000
+```
+
+Open `http://localhost:8000` in your browser.
+
+## Backward-compatible single-page configuration
+
+The older nested-list sidebar format is still supported for a single documentation group:
+
+```json
+{
+  "sidebar": [
+    [
+      "Getting started",
+      [
+        ["index", "Home"],
+        ["quickstart", "Quickstart"]
+      ]
+    ]
+  ]
+}
+```
+
+It is treated as the `default` group. See [Configuration](config.json.md) for the full format and the behavior of unlisted Markdown files.
