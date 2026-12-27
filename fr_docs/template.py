@@ -21,7 +21,7 @@ TEMPLATE = """\
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="{site_prefix}favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{site_prefix}style.css">
-  <link rel="stylesheet" href="{site_prefix}fonts.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="{site_prefix}fonts.css">
 </head>
 <body>
   <!-- Header -->
