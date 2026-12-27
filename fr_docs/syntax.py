@@ -28,9 +28,7 @@ LANGUAGE_ALIASES = {
     "mjs": "javascript",
     "py": "python",
     "sh": "bash",
-    "shell": "bash",
-    "toml": "plaintext",
-    "ts": "typescript",
+    "shell": "bash",    "ts": "typescript",
     "yml": "yaml",
     "zsh": "zsh",
 }
