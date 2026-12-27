@@ -4,7 +4,7 @@
 
 def slug_basename(slug: str) -> str:
     """Extract the filename part from a possibly prefixed slug (e.g. 'core/entity' → 'entity')."""
-    normalized = str(slug).replace("\\", "/").strip("/")
+    normalized = slug.replace("\\", "/").strip("/")
     return normalized.rsplit("/", 1)[-1] if normalized else ""
 
 
