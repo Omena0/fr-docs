@@ -89,7 +89,7 @@ def _get_version_selector_html(config: dict) -> str:
     return (
         '<div class="version-selector-wrap">'
         '  <select id="version-selector" class="version-selector" aria-label="Select version">'
-        '    {config.get("_version_options", "")}'
+        f'    {config.get("_version_options", "")}'
         "  </select>"
         "</div>"
     )
