@@ -1573,7 +1573,7 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         const stillNoFine = window.matchMedia('(any-pointer: fine)').matches;
-        if (!stillNoFine) {
+        if (stillNoFine) {
           return;
         }
         document.removeEventListener('mousemove', handleFirstMouse);
