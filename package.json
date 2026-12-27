@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "devDependencies": {
     "html-minifier-next": "9.1.4",
-    "critical": "9.0.0",
+    "critical": "9.1.0",
     "terser": "5.51.4",
     "fzstd": "0.1.1"
   }
