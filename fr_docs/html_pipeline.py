@@ -527,64 +527,49 @@ def _restore_backups(out_dir: Path, backed_up: list[Path]) -> None:
             backup.unlink()
 
 
+def _run_html_processor(out_dir: Path, mode: str) -> None:
+    """Run the batched Node HTML pipeline once for the entire output tree."""
+    repo_root = Path(__file__).resolve().parent.parent
+    processor = repo_root / "scripts" / "process_html.mjs"
+    if not processor.is_file():
+        raise FileNotFoundError(f"HTML processor not found: {processor}")
+    result = subprocess.run(
+        ["node", str(processor), str(out_dir), mode],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=repo_root,
+    )
+    if result.stdout:
+        print(result.stdout.rstrip())
+    if result.returncode:
+        raise RuntimeError(result.stderr or f"HTML processing failed ({result.returncode})")
+
+
 def optimize_all_pages(config: dict) -> None:
-    """Inline critical-path CSS into every production HTML page.
-
-    critical only resolves <link rel=stylesheet> URLs when run on a
-    single HTML file with the static engine (directory mode reports
-    "no stylesheets discovered" regardless of engine). Running it on a
-    single temp file reports "no stylesheets discovered" and silently
-    passes through — which on a slow 4G connection means FCP is gated
-    by the full CSS download (~4s for 7.6KB at 1.6Mbps).
-
-    Must be called once after all pages are written, not from within
-    build_page (which runs in a thread pool).
-    """
-    if not config.get("production", False):
+    """Inline critical CSS using one Node process and the browser-free static engine."""
+    if not config.get("production", False) or not cfg_optimize_html(config):
         return
-    if not cfg_optimize_html(config):
-        return
-
     out_dir = Path(config["_out_dir"]).resolve()
     if not out_dir.is_dir():
         return
-
     site_prefix = normalized_site_prefix(config)
-    stripped_prefix = (
-        site_prefix.rstrip("/") if site_prefix and site_prefix != "/" else None
-    )
+    stripped_prefix = site_prefix.rstrip("/") if site_prefix and site_prefix != "/" else None
     backed_up: list[Path] = []
-
     try:
         _strip_site_prefix(out_dir, stripped_prefix, backed_up)
-        for html_file in out_dir.rglob("*.html"):
-            if html_file.name.startswith("."):
-                continue
-            _run_critical_on_file(html_file, out_dir)
+        _run_html_processor(out_dir, "critical")
     finally:
         _restore_backups(out_dir, backed_up)
 
 
 def minify_all_pages(config: dict) -> None:
-    """Minify every production HTML page after critical has inlined CSS."""
-    if not config.get("production", False):
+    """Minify all production HTML files in one Node process."""
+    if not config.get("production", False) or not cfg_minify_html(config):
         return
-    if not cfg_minify_html(config):
-        return
-
     out_dir = Path(config["_out_dir"]).resolve()
-    if not out_dir.is_dir():
-        return
-
-    for html_file in sorted(out_dir.rglob("*.html")):
-        if html_file.name.startswith("."):
-            continue
-        try:
-            raw = html_file.read_text(encoding="utf-8")
-            minified = minify_html(raw, config)
-            html_file.write_text(minified, encoding="utf-8")
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"Failed to minify {html_file.name}: {e}")
+    if out_dir.is_dir():
+        _run_html_processor(out_dir, "minify")
 
 
 def add_internal_prefetch_links(html_text: str, config: dict) -> str:
