@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Highlight current page ──────────────────────────────────
   const currentPath = location.pathname;
-  const currentPage = currentPath.split('/').pop() || 'index.html';
+  const currentPage = currentPath.replace(/^\/+/, '') || 'index.html';
   // Normalize the current path relative to the site root (strip site prefix if present)
   const sitePrefix = (document.querySelector('meta[name="site-prefix"]') || {}).content || '';
   const currentRelative = sitePrefix && currentPath.startsWith(sitePrefix)
@@ -264,7 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let searchIndex = [];
   const SEARCH_INDEX_FILE = 'search_index.zst';
   const SEARCH_PRELOAD_DELAY_MS = 2000;
-  const FZSTD_CDN_URL = 'https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.min.js';
+  const FZSTD_SCRIPT_URL = toSiteHref('fzstd.min.js');
   let searchIndexPromise = null;
   let searchPreloadTimer = null;
   let fzstdPromise = null;
@@ -299,7 +299,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const script = document.createElement('script');
-        script.src = FZSTD_CDN_URL;
+        script.src = FZSTD_SCRIPT_URL;
         script.async = true;
         script.defer = true;
         script.setAttribute('data-pjb-fzstd', '1');
