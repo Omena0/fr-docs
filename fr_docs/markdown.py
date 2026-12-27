@@ -1,6 +1,7 @@
 """Markdown conversion and link handling for fr-docs."""
 
 import html
+import operator
 import re
 import threading
 from itertools import starmap
@@ -187,7 +188,7 @@ def process_footnotes(md_text):
     used_indices = set()
 
     # Add footnote-used tags that have titles, in first-use order
-    for tag, idx in sorted(footnote_order.items(), key=lambda kv: kv[1]):
+    for tag, idx in sorted(footnote_order.items(), key=operator.itemgetter(1)):
         if tag in definitions and definitions[tag]["title"]:
             d = definitions[tag]
             references.append(
