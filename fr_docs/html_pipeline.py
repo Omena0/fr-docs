@@ -528,13 +528,21 @@ def _run_html_processor(config: dict, mode: str) -> None:
     if not processor.is_file():
         message = f"HTML processor not found: {processor}"
         raise FileNotFoundError(message)
-    result = subprocess.run(
-        ["node", str(processor), str(Path(config["_out_dir"]).resolve()), mode],
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=repo_root,
-    )
+    try:
+        result = subprocess.run(
+            ["node", str(processor), str(Path(config["_out_dir"]).resolve()), mode],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=repo_root,
+            timeout=300 if mode == "critical" else None,
+        )
+    except subprocess.TimeoutExpired:
+        # Critical CSS is an optimization, not a build requirement. Stop
+        # spending runner time after five minutes and keep the original HTML.
+        print("  ! critical CSS optimization exceeded 5 minutes; skipping remaining pages")
+        return
+
     if result.stdout:
         print(result.stdout.rstrip())
     if result.returncode:
