@@ -627,9 +627,12 @@ def main(argv=None) -> None:
     if local_script.exists():
         version, content = _resolve_script_version(repo_root, script_rel, local_script)
         if config.get("production", False):
-            # Minify the resolved content
-            _minify_static_asset(config, local_script, out_script, "script.js")
-            # Re-write version header on minified output
+            # Minify the resolved script content, not the potentially stale local file.
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as temp_script:
+                temp_script.write(content)
+                temp_script.flush()
+                _minify_static_asset(config, Path(temp_script.name), out_script, "script.js")
+            # Re-write version header on minified output.
             minified = out_script.read_text(encoding="utf-8")
             first_line = minified.split("\n", 1)[0].strip()
             if not re.match(r"//\s*version:\s*\d+", first_line):
