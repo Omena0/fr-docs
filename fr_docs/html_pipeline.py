@@ -527,14 +527,14 @@ def _restore_backups(out_dir: Path, backed_up: list[Path]) -> None:
             backup.unlink()
 
 
-def _run_html_processor(out_dir: Path, mode: str) -> None:
+def _run_html_processor(config: dict, mode: str) -> None:
     """Run the batched Node HTML pipeline once for the entire output tree."""
-    repo_root = Path(__file__).resolve().parent.parent
-    processor = repo_root / "scripts" / "process_html.mjs"
+    repo_root = Path(config["_docs_dir"]).resolve().parent
+    processor = Path(__file__).with_name("process_html.mjs")
     if not processor.is_file():
         raise FileNotFoundError(f"HTML processor not found: {processor}")
     result = subprocess.run(
-        ["node", str(processor), str(out_dir), mode],
+        ["node", str(processor), str(Path(config["_out_dir"]).resolve()), mode],
         capture_output=True,
         text=True,
         check=False,
@@ -558,7 +558,7 @@ def optimize_all_pages(config: dict) -> None:
     backed_up: list[Path] = []
     try:
         _strip_site_prefix(out_dir, stripped_prefix, backed_up)
-        _run_html_processor(out_dir, "critical")
+        _run_html_processor(config, "critical")
     finally:
         _restore_backups(out_dir, backed_up)
 
@@ -569,7 +569,7 @@ def minify_all_pages(config: dict) -> None:
         return
     out_dir = Path(config["_out_dir"]).resolve()
     if out_dir.is_dir():
-        _run_html_processor(out_dir, "minify")
+        _run_html_processor(config, "minify")
 
 
 def add_internal_prefetch_links(html_text: str, config: dict) -> str:
