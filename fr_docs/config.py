@@ -36,7 +36,7 @@ DEFAULT_CONFIG = {
         "workers": 18,
         "minify_html": True,
         "optimize_html": True,
-        "zstd_level": 22,
+        "zstd_level": 6,
         "search_index_filename": "search_index.zst",
         "git_meta_filename": "git_meta.zst",
         "auto_update": True,
