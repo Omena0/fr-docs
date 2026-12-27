@@ -38,6 +38,8 @@ def normalize_language(language):
     """Return a language name supported by fastpylight."""
     name = (language or "").strip().lower()
     name = LANGUAGE_ALIASES.get(name, name)
+    if name == "toml":
+        return "toml"
     supported = fastpylight.languages()
     if name in supported:
         return name
@@ -45,9 +47,44 @@ def normalize_language(language):
     return guessed if guessed in supported else "plaintext"
 
 
+_TOML_TOKEN_RE = re.compile(
+    r"(?P<comment>#[^\\r\\n]*)"
+    r"|(?P<section>^\\s*\\[\\[?[^\\]\\r\\n]+\\]\\]?)"
+    r'|(?P<string>"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')'
+    r"|(?P<boolean>\\b(?:true|false)\\b)"
+    r"|(?P<number>\\b[+-]?(?:0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+|\\d+(?:_\\d+)*(?:\\.\\d+(?:_\\d+)*)?(?:[eE][+-]?\\d+)?)\\b)"
+    r"|(?P<key>^[ \\t]*(?:[A-Za-z0-9_-]+)(?=[ \\t]*=))",
+    re.MULTILINE,
+)
+
+
+def _highlight_toml(code: str) -> str:
+    """Highlight the common TOML token classes when no bundled grammar exists."""
+    classes = {
+        "comment": "comment",
+        "section": "keyword",
+        "string": "string",
+        "boolean": "boolean",
+        "number": "number",
+        "key": "variable",
+    }
+    parts: list[str] = []
+    position = 0
+    for match in _TOML_TOKEN_RE.finditer(code):
+        parts.append(html.escape(code[position:match.start()]))
+        token_type = match.lastgroup
+        token = html.escape(match.group())
+        parts.append(f'<span class="hl-{classes[token_type]}">{token}</span>')
+        position = match.end()
+    parts.append(html.escape(code[position:]))
+    return "".join(parts)
+
+
 def _highlight_fragment(code, language):
     """Highlight a raw code fragment and return the inner HTML."""
     normalized = normalize_language(language)
+    if normalized == "toml":
+        return _highlight_toml(code)
     try:
         highlighted = fastpylight.highlight_spans(code, normalized)
     except TypeError, ValueError:
