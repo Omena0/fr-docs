@@ -10,13 +10,10 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from .config_accessors import (
-    custom_tags,
-    feature_enabled,
-    minify_html as cfg_minify_html,
-    optimize_html as cfg_optimize_html,
-    sidebar as sidebar_accessor,
-)
+from .config_accessors import custom_tags, feature_enabled
+from .config_accessors import minify_html as cfg_minify_html
+from .config_accessors import optimize_html as cfg_optimize_html
+from .config_accessors import sidebar as sidebar_accessor
 from .frontmatter import parse_frontmatter
 from .markdown import (
     auto_link_filenames,
