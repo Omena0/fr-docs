@@ -13,7 +13,7 @@ def normalize_slug(slug: str) -> str:
     Also resolves relative path segments like '..' and '.'.
     """
     # Convert to forward slashes and strip
-    normalized = str(slug).replace("\\", "/").strip("/")
+    normalized = slug.replace("\\", "/").strip("/")
     # Resolve relative path segments
     parts: list[str] = []
     for part in normalized.split("/"):
