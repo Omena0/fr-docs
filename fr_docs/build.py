@@ -56,23 +56,12 @@ def _compute_hash(data: str) -> str:
 
 
 def _best_zstd_level(raw: bytes, configured: int) -> int:
-    """Pick the zstd compression level that minimizes compressed size.
+    """Return the configured level without benchmarking every level.
 
-    Scans levels 1..configured and returns the one producing the smallest
-    output, breaking ties toward the lower level so decompression stays
-    fast. Level 22 is very slow and rarely beats lower levels on real
-    payloads, so this avoids paying for it when it doesn't help.
+    Exhaustively recompressing each payload at up to 22 levels multiplied
+    compression work by 22, especially in the per-file highlight cache.
     """
-    if len(raw) < 1024:
-        return min(configured, 19)
-
-    best_level, best_size = 1, len(zstandard.ZstdCompressor(level=1, threads=16).compress(raw))
-    for level in range(2, configured + 1):
-        size = len(zstandard.ZstdCompressor(level=level, threads=16).compress(raw))
-        if size < best_size:
-            best_level, best_size = level, size
-    return best_level
-
+    return max(1, min(configured, 22))
 
 def _script_version_hash(script_path):
     """Return (version, sha1_hex) for a script.js file.
@@ -664,6 +653,13 @@ def main(argv=None) -> None:
                 shutil.copy2(f, out_fonts / f.name)
         print(f"   Copied {len(list(out_fonts.iterdir()))} font files")
 
+    # Keep search index decompression same-origin; do not rely on a CDN.
+    fzstd_src = repo_root / "node_modules" / "fzstd" / "umd" / "index.min.js"
+    if fzstd_src.is_file():
+        shutil.copyfile(fzstd_src, Path(config["_out_dir"]) / "fzstd.min.js")
+    else:
+        print("  ! fzstd package missing; compressed search indexes will use inline fallback")
+
     page_slugs = get_all_slugs(config)
 
     # Also check for any .md files not in any sidebar (add to "default" page)
@@ -710,8 +706,10 @@ def main(argv=None) -> None:
         page_index_path.write_bytes(pindex_compressed)
         print(f"   Search index ({page_name}): written → search_index_{page_name}.zst")
 
-    # Save source files for code references
-    source_files = collect_source_files(config)
+    # Save source files for code references (reuse the earlier scan).
+    source_files = config.get("_source_files")
+    if source_files is None:
+        source_files = collect_source_files(config)
     config["_source_files"] = source_files
     if (
         feature_enabled(config, "code_references")
