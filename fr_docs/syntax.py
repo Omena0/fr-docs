@@ -48,12 +48,12 @@ def normalize_language(language):
 
 
 _TOML_TOKEN_RE = re.compile(
-    r"(?P<comment>#[^\\r\\n]*)"
-    r"|(?P<section>^\\s*\\[\\[?[^\\]\\r\\n]+\\]\\]?)"
-    r'|(?P<string>"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')'
-    r"|(?P<boolean>\\b(?:true|false)\\b)"
-    r"|(?P<number>\\b[+-]?(?:0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+|\\d+(?:_\\d+)*(?:\\.\\d+(?:_\\d+)*)?(?:[eE][+-]?\\d+)?)\\b)"
-    r"|(?P<key>^[ \\t]*(?:[A-Za-z0-9_-]+)(?=[ \\t]*=))",
+    r"(?P<comment>#[^\r\n]*)"
+    r"|(?P<section>^\s*\[\[?[^\]\r\n]+\]\]?)"
+    r'|(?P<string>"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')'
+    r"|(?P<boolean>\b(?:true|false)\b)"
+    r"|(?P<number>\b[+-]?(?:0x[0-9a-fA-F]+|0o[0-7]+|0b[01]+|\d+(?:_\d+)*(?:\.\d+(?:_\d+)*)?(?:[eE][+-]?\d+)?)\b)"
+    r"|(?P<key>^[ \t]*(?:[A-Za-z0-9_-]+)(?=[ \t]*=))",
     re.MULTILINE,
 )
 
