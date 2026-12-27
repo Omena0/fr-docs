@@ -44,7 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Highlight current page ──────────────────────────────────
   const currentPath = location.pathname;
-  const currentPage = currentPath.replace(/^\/+/, '') || 'index.html';
   // Normalize the current path relative to the site root (strip site prefix if present)
   const sitePrefix = (document.querySelector('meta[name="site-prefix"]') || {}).content || '';
   const currentRelative = sitePrefix && currentPath.startsWith(sitePrefix)
@@ -76,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const href = a.getAttribute('href');
     if (href && !href.startsWith('#')) {
       const resolved = resolveHrefToRoot(href);
-      if (resolved === currentRelative || href.split('/').pop() === currentPage) {
+      if (resolved === currentRelative) {
         a.classList.add('active');
       }
     }
