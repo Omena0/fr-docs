@@ -13,24 +13,18 @@ from urllib.parse import urljoin, urlsplit
 from .config_accessors import (
     custom_tags,
     feature_enabled,
-)
-from .config_accessors import (
     minify_html as cfg_minify_html,
-)
-from .config_accessors import (
     optimize_html as cfg_optimize_html,
-)
-from .config_accessors import (
     sidebar as sidebar_accessor,
 )
 from .frontmatter import parse_frontmatter
 from .markdown import (
     auto_link_filenames,
-    process_inline_copy_commands,
     build_footnotes_html,
     convert_markdown,
     process_code_references_html,
     process_footnotes,
+    process_inline_copy_commands,
     rewrite_md_links,
 )
 from .search import search_include_config
@@ -532,7 +526,8 @@ def _run_html_processor(config: dict, mode: str) -> None:
     repo_root = Path(config["_docs_dir"]).resolve().parent
     processor = Path(__file__).with_name("process_html.mjs")
     if not processor.is_file():
-        raise FileNotFoundError(f"HTML processor not found: {processor}")
+        message = f"HTML processor not found: {processor}"
+        raise FileNotFoundError(message)
     result = subprocess.run(
         ["node", str(processor), str(Path(config["_out_dir"]).resolve()), mode],
         capture_output=True,
